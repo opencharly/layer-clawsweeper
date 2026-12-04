@@ -10,7 +10,7 @@ specific to it.
   pinned versions, the Codex/Ollama configuration, the profile overlay and the entrypoint.
 - `.agents/skills/clawsweeper-review/SKILL.md` — the skill body (routing entity is the
   candy's own `skill:` node).
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + CHANGELOG on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Rules specific to this repo
 
