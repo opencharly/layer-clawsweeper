@@ -218,9 +218,13 @@ clawsweeper-review:
                     "$@"
                   SH
                   chmod 0755 /usr/local/bin/clawsweeper-review
+            # The read-only checks below run as the image's own user, the identity every review
+            # runs as: each one only reads (a version banner, a root-owned 0755 file, the
+            # entrypoint's --help), so it needs no escalation, and an image that grants no sudo
+            # can run it.
             - check: Node 24 reports its version
               id: check-node
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
@@ -229,7 +233,7 @@ clawsweeper-review:
                   contains: "v24."
             - check: pnpm reports the pinned version
               id: check-pnpm
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
@@ -238,7 +242,7 @@ clawsweeper-review:
                   contains: "12.4.1"
             - check: the Codex CLI reports the pinned version
               id: check-codex
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
@@ -254,7 +258,7 @@ clawsweeper-review:
             # is exactly what threw on the malformed overlay.
             - check: the built engine loads and resolves an opencharly target through the overlay
               id: check-engine
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
@@ -269,7 +273,7 @@ clawsweeper-review:
                   '
             - check: the opencharly target fallback is present
               id: check-profile
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
@@ -278,17 +282,17 @@ clawsweeper-review:
             # Codex reads $CODEX_HOME/config.toml — the exact path, not a lookalike name.
             - check: the Codex home carries config.toml naming the Ollama Cloud responses endpoint
               id: check-codex-config
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
                   test -f /etc/clawsweeper/config.toml
                   grep -qx 'base_url = "https://ollama.com/v1"' /etc/clawsweeper/config.toml
                   grep -qx 'wire_api = "responses"' /etc/clawsweeper/config.toml
-            # RUNTIME context on purpose: the read-only /etc/clawsweeper only bites the image's
-            # OWN user (uid 1000), and a build-time check runs as root where everything is
-            # writable — so a build-scoped assertion could never see this. It needs no key:
-            # Codex stops at the auth boundary, which is exactly the signal wanted.
+            # RUNTIME context on purpose: the review runs as the image's OWN user (uid 1000)
+            # against the root-owned 0755 /etc/clawsweeper, so the writable-home redirect is
+            # asserted where the review runs. It needs no key: Codex stops at the auth
+            # boundary, which is exactly the signal wanted.
             - check: the entrypoint gives Codex a writable home as the image's own user
               id: check-codex-runtime
               run_as: "${USER}"
@@ -331,7 +335,7 @@ clawsweeper-review:
             # time; the full model round-trip is the consumer bed's job (it needs a key).
             - check: the one-shot review entrypoint runs and describes its invocation
               id: check-entrypoint
-              run_as: root
+              run_as: "${USER}"
               context: [build]
               command: |
                   set -euo pipefail
