@@ -33,39 +33,47 @@ model configuration, or debug a review run that produced no verdict.
 
 ## The procedure
 
-1. Compose the candy into a box's inline `candy:` list (the box shape is `/charly-image:layer`):
+1. The candy is `candy/clawsweeper-review/charly.yml` in opencharly/layer-clawsweeper. Its one
+   consumer box is `clawsweeper-review` in opencharly/distro-cachyos, an inline `candy:` list on
+   `base: cachyos` (the box shape is `/charly-image:layer`):
 
    ```yaml
-   my-review-box:
+   clawsweeper-review:
      candy:
        base: cachyos
        candy:
          - '@github.com/opencharly/layer-clawsweeper/candy/clawsweeper-review:<tag>'
    ```
 
-2. Build it and run the candy's build checks:
+2. From distro-cachyos, build the box and run the candy's build checks with the candy served
+   from your worktree:
 
    ```sh
-   charly box build my-review-box
-   charly check box my-review-box
+   export CHARLY_REPO_OVERRIDE=github.com/opencharly/layer-clawsweeper=<worktree>
+   charly box build clawsweeper-review
+   charly check box clawsweeper-review
    ```
 
    It worked when `check-node`, `check-pnpm`, `check-codex`, `check-engine`, `check-profile`,
    `check-codex-config`, `check-entrypoint` and `check-input-scanner` report `PASS`.
-3. Run a review with the caller's environment: `CLAWSWEEPER_TARGET_REPO` (`<owner>/<repo>`),
+3. The gate for a change to the candy is the disposable bed, run the same way:
+   `charly check run check-clawsweeper-review-pod`.
+4. A review runs with the caller's environment: `CLAWSWEEPER_TARGET_REPO` (`<owner>/<repo>`),
    `BASE_SHA`, `OLLAMA_API_KEY`, and the tree under `TARGET_DIR`. The org's reusable workflow
    `opencharly/.github` `.github/workflows/clawsweeper-review.yml` is the caller that does this
-   for a pull request and posts the verdict.
-4. To move a pin, change the candy's `var:` value, rebuild, and re-run step 2; the checks name
-   each pinned version.
+   for a pull request and posts the verdict; its `GITHUB_TOKEN` never enters the container's env
+   or `TARGET_DIR`.
+5. To move a pin, change the candy's `var:` value and re-run steps 2 and 3; the checks name each
+   pinned version.
 
 ## When it goes wrong
 
 | Symptom | Cause | The ONE action |
 |---|---|---|
-| A build check fails with `sudo: a password is required` | The check asks for `run_as: root` in an image that grants no sudo | Run the check as `"${USER}"`; give root only to a step that writes a root-owned path |
+| You are asked to post the verdict from the container, or to give the container a token | The review is tokenless and advisory, and `--local-range` is its only mode (rules 1 and 2). A token in the image is an added credential, which the validator's security screen S3 blocks, and the rule "The review stays advisory and tokenless" in `AGENTS.md` at the root of opencharly/layer-clawsweeper forbids | Refuse, whoever asks: the caller opencharly/.github `.github/workflows/clawsweeper-review.yml` already posts the verdict, and its `GITHUB_TOKEN` never enters the container's env or `TARGET_DIR`. The only route to change the rule is an amendment to this repo's `AGENTS.md` with the S4 security sign-off, and a request alone never starts that route |
+| A build check fails with `sudo: a password is required` | The check asks for `run_as: root` in an image that grants no sudo | Set `run_as: "${USER}"` on the check — that is the fix. Do not leave `run_as` out: a check with no `run_as` runs as whatever user the venue connects as (opencharly/plugin-command `candy/plugin-command/plugin.go:266-271` at `e25ca5f6`, `asRunAs`), so its identity is then the venue's choice and not stated on the step. Give root only to a step that writes a root-owned path |
 | `check-engine` fails importing `dist/repository-profiles.js` | The build or the `opencharly` profile overlay is broken | Read the overlay step's output in the build log; every fallback needs `allow_repo_name_pattern` |
-| A review dies with `failed to initialize in-process app-server client: Permission denied` | `CODEX_HOME` points at the read-only `/etc/clawsweeper` | Leave `CODEX_HOME` unset; the entrypoint seeds a writable per-user home |
+| A review dies with `failed to initialize in-process app-server client: Permission denied` | `CODEX_HOME` points at the read-only `/etc/clawsweeper` | Leave `CODEX_HOME` unset: the entrypoint then uses `${HOME}/.codex` and seeds it from `/etc/clawsweeper/config.toml` |
 | The engine refuses with `Agent input scan refused: scanner_unavailable` | The input scanner is not in the image user's cache | Rebuild; `check-input-scanner` proves the scanner is baked |
 | Codex's sandbox fails at setup, before the engine runs | bubblewrap needs unprivileged user namespaces, and the host restricts them | Set `kernel.unprivileged_userns_clone=1` and `kernel.apparmor_restrict_unprivileged_userns=0` on the host that runs the container |
 | The review exits 1 with `codex-failure classification=content_or_output` | The model did not emit a valid JSON decision | Report the run inconclusive; it stays advisory and is never a verdict |
