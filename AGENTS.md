@@ -1,26 +1,46 @@
-# AGENTS.md — layer-clawsweeper
+# layer-clawsweeper — agent rules
 
-The ClawSweeper review engine as a charly candy. Part I of the umbrella rulebook
-(`opencharly/opencharly`'s `AGENTS.md`) governs this repo; this file adds only what is
-specific to it.
+> The org rulebook is the umbrella `AGENTS.md` (opencharly/opencharly). It governs this repo.
+> This file adds the rules only this repo has; read the org rulebook first.
 
-## What lives here
+## C0 for this repo
 
-- `candy/clawsweeper-review/charly.yml` — the candy that builds the review image, its
-  pinned versions, the Codex/Ollama configuration, the profile overlay and the entrypoint.
-- `.agents/skills/clawsweeper-review/SKILL.md` — the skill body (routing entity is the
-  candy's own `skill:` node).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
+- `/charly-check:clawsweeper-review` — before composing, changing or debugging the `clawsweeper-review` candy.
+- `/charly-image:layer` — before editing any field or plan step of `candy/clawsweeper-review/charly.yml`.
+- `/charly-check:check` — before changing a `check:` step or running the candy's checks.
 
-## Rules specific to this repo
+## Pins move producer-first
 
-- **Pin everything.** The upstream commit, Node, pnpm and Codex are `var:`s; advancing any of
-  them is producer-first (upstream merge → this pin → the image → the consumer). Never
-  `latest`.
-- **The review is advisory.** It never gates a merge and never writes to GitHub. It gets no
-  token, and `--local-range` is the only mode this image offers.
-- **The Ollama Cloud contract is measured.** `wire_api = "responses"` is the only value Codex
-  accepts, and the endpoint is `https://ollama.com/v1`. If a probe contradicts this, the
-  skill's section changes first.
-- **No secrets in the image.** `OLLAMA_API_KEY` is supplied at run time by the caller; the
-  config names the env var, never a value.
+*Enforces: C4, C11.* **When:** a change moves `CLAWSWEEPER_COMMIT`, `NODE_VERSION`,
+`PNPM_VERSION` or `CODEX_VERSION`. **Do:** pin a merged upstream commit or an exact release,
+never a branch or `latest`, in the order upstream merge, this pin, the image, its consumer.
+**Done when:** the candy's checks name the new versions and pass on a box composing the candy.
+*Detail:* `/charly-check:clawsweeper-review`.
+
+## The review stays advisory and tokenless
+
+*Enforces: C12.* **When:** a change touches the entrypoint, the Codex configuration or the
+candy's secrets. **Do:** keep `--local-range` the only mode, give the container no GitHub token,
+and name `OLLAMA_API_KEY` without a value. **Done when:** the entrypoint's `--help` names
+`--local-range` and the image holds no key. *Detail:* `/charly-check:clawsweeper-review`.
+
+## The skill node and the skill file agree
+
+*Enforces: C4, C3.* **When:** a change touches the `clawsweeper-review-skill:` node or the
+skill's prose. **Do:** keep the node's `description:` (D-KIND-3) identical to the
+`description:` in the frontmatter of `.agents/skills/clawsweeper-review/SKILL.md`, and write the
+skill's body only in that file. **Done when:** the two descriptions are the same text.
+*Detail:* `/charly-internals:guidance`.
+
+## The gate
+
+| Change class | Command |
+|---|---|
+| candy (`charly.yml`) | `charly check box <box>` on a box composing the candy (`CHARLY_REPO_OVERRIDE=github.com/opencharly/layer-clawsweeper=<worktree>`), then `charly check run check-clawsweeper-review-pod` in distro-cachyos |
+| guidance (`*.md`) | `node scripts/check-guidance.mjs --root <worktree> --umbrella <umbrella>` reports OK |
+
+## Where things are documented
+
+- `candy/clawsweeper-review/charly.yml` — the candy and the `clawsweeper-review-skill:` node.
+- `.agents/skills/clawsweeper-review/SKILL.md` — the skill; `cold-read.md` beside it holds its cold-reader tasks.
+- `README.md` — what the candy provides and how to compose it.
