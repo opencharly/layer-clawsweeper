@@ -37,7 +37,7 @@ skill's body only in that file. **Done when:** the two descriptions are the same
 | Change class | Command |
 |---|---|
 | candy (`charly.yml`) | `charly check box <box>` on a box composing the candy (`CHARLY_REPO_OVERRIDE=github.com/opencharly/layer-clawsweeper=<worktree>`), then `charly check run check-clawsweeper-review-pod` in distro-cachyos |
-| guidance (`*.md`) | `node scripts/check-guidance.mjs --root <worktree> --umbrella <umbrella>` reports OK |
+| guidance (`*.md`) | the documentation row of the gate matrix in `/charly-internals:git-workflow`: a cold read of the changed page, and a sweep of every claim the change retires |
 
 ## Where things are documented
 
